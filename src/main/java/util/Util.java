@@ -1,5 +1,8 @@
 package util;
 
+import model.User;
+import org.hibernate.SessionFactory;
+import org.hibernate.boot.registry.StandardServiceRegistryBuilder;
 import org.hibernate.cfg.Configuration;
 
 import java.sql.Connection;
@@ -20,11 +23,20 @@ public class Util {
         }
     }
 
-    public Configuration getConfiguration() {
-        try {
-            return new Configuration().configure("hibernate.cfg.xml");
-        } catch (Exception e) {
-            throw new RuntimeException("Соединение с Hibernate не установлено" + e.getMessage());
-        }
+    public SessionFactory getSessionFactory() {
+
+        Configuration configuration = new Configuration();
+        configuration
+                .addAnnotatedClass(User.class)
+                .addPackage("util")
+                .setProperty("hibernate.connection.driver_class", "org.postgresql.Driver")
+                .setProperty("hibernate.connection.url", URL)
+                .setProperty("hibernate.connection.username", LOGIN)
+                .setProperty("hibernate.connection.password", PASSWORD)
+                .setProperty("hibernate.show_sql", "true");
+
+        StandardServiceRegistryBuilder standardServiceRegistryBuilder = new StandardServiceRegistryBuilder()
+                .applySettings(configuration.getProperties());
+        return configuration.buildSessionFactory(standardServiceRegistryBuilder.build());
     }
 }

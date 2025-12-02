@@ -4,10 +4,8 @@ import model.User;
 import org.hibernate.HibernateException;
 import org.hibernate.Session;
 import org.hibernate.SessionFactory;
-import org.hibernate.cfg.Configuration;
 import util.Util;
 
-import java.util.ArrayList;
 import java.util.List;
 
 public class UserDaoHibernateImpl implements UserDao {
@@ -19,30 +17,49 @@ public class UserDaoHibernateImpl implements UserDao {
 
     @Override
     public void createUsersTable() {
-        try {
-            util.getConfiguration();
+
+        String sql = "CREATE TABLE IF NOT EXISTS users (" +
+                "id BIGSERIAL PRIMARY KEY, " +
+                "name VARCHAR(20) NOT NULL, " +
+                "lastName VARCHAR(20) NOT NULL, " +
+                "age SMALLINT NOT NULL" +
+                ")";
+
+        try (SessionFactory sessionFactory = util.getSessionFactory();
+             Session session = sessionFactory.openSession()) {
+
+            session.beginTransaction();
+            session.createSQLQuery(sql).executeUpdate();
+            session.getTransaction().commit();
 
         } catch (Exception e) {
-            throw new RuntimeException("Соединение с Hibernate не установлено" + e.getMessage());
+            throw new RuntimeException("Таблица не создана" + e.getMessage());
         }
     }
 
     @Override
     public void dropUsersTable() {
 
+        try (SessionFactory sessionFactory = util.getSessionFactory();
+             Session session = sessionFactory.openSession()) {
+
+            session.beginTransaction();
+            session.createSQLQuery("DROP TABLE IF EXISTS users").executeUpdate();
+            session.getTransaction().commit();
+
+        } catch (Exception e) {
+            throw new RuntimeException("Таблица не удалена" + e.getMessage());
+        }
     }
 
     @Override
     public void saveUser(String name, String lastName, byte age) {
-        User user = new User(name, lastName, age);
 
-        try {
-            Configuration configuration = util.getConfiguration();
-            SessionFactory sessionFactory = configuration.addAnnotatedClass(User.class).buildSessionFactory();
-            Session session = sessionFactory.getCurrentSession();
+        try (SessionFactory sessionFactory = util.getSessionFactory();
+             Session session = sessionFactory.openSession()) {
 
             session.beginTransaction();
-            session.save(user);
+            session.save(new User(name, lastName, age));
             session.getTransaction().commit();
 
         } catch (HibernateException e) {
@@ -53,44 +70,44 @@ public class UserDaoHibernateImpl implements UserDao {
     @Override
     public void removeUserById(long id) {
 
-        try {
-            Configuration configuration = util.getConfiguration();
-            SessionFactory sessionFactory = configuration.configure("hibernate.cfg.xml").buildSessionFactory();
-            Session session = sessionFactory.openSession();
+        try (SessionFactory sessionFactory = util.getSessionFactory();
+             Session session = sessionFactory.openSession()) {
+
+            User user = session.createQuery("SELECT s FROM User s WHERE s.id = :id", User.class).setParameter("id", id).getSingleResult();
 
             session.beginTransaction();
-            User user = (User) session.get(User.class, id);
             session.delete(user);
             session.getTransaction().commit();
 
         } catch (HibernateException e) {
-            throw new RuntimeException("Пользователь не добавлен" + e.getMessage());
+            throw new RuntimeException("Пользователь не удален" + e.getMessage());
         }
     }
 
     @Override
     public List<User> getAllUsers() {
-        List<User> list = new ArrayList<>();
-        try {
-            Configuration configuration = util.getConfiguration();
-            SessionFactory sessionFactory = configuration.configure("hibernate.cfg.xml").buildSessionFactory();
-            Session session = sessionFactory.openSession();
 
-            session.beginTransaction();
-            list.add((User) session.get(User.class, 1L));
-            list.add((User) session.get(User.class, 2L));
-            list.add((User) session.get(User.class, 3L));
-            list.add((User) session.get(User.class, 4L));
-            session.getTransaction().commit();
+        try (SessionFactory sessionFactory = util.getSessionFactory();
+             Session session = sessionFactory.openSession()) {
 
-            return list;
+            return session.createQuery("SELECT s FROM User s", User.class).getResultList();
         } catch (HibernateException e) {
-            throw new RuntimeException("Пользователь не добавлен" + e.getMessage());
+            throw new RuntimeException("Пользователи не получены" + e.getMessage());
         }
     }
 
     @Override
     public void cleanUsersTable() {
 
+        try (SessionFactory sessionFactory = util.getSessionFactory();
+             Session session = sessionFactory.openSession()) {
+
+            session.beginTransaction();
+            session.createQuery("DELETE FROM User s").executeUpdate();
+            session.getTransaction().commit();
+
+        } catch (HibernateException e) {
+            throw new RuntimeException("Таблица не очищена" + e.getMessage());
+        }
     }
 }
